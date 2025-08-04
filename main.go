@@ -16,8 +16,6 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/tools/leaderelection"
 	rl "k8s.io/client-go/tools/leaderelection/resourcelock"
 	"sigs.k8s.io/controller-runtime/pkg/client/config"
@@ -59,21 +57,6 @@ func runLeaderElection() {
 				OnStartedLeading: func(ctx context.Context) {
 					// if we are the leader, patch our pod and add active: true label
 					log.Println("I am the leader")
-					client, err := kubernetes.NewForConfig(config)
-					if err != nil {
-						log.Fatalf("failed to create kubernetes client: %v", err)
-					}
-					podName := os.Getenv("HOSTNAME")
-					podNamespace := "default" // change this to your pod's namespace
-					pod, err := client.CoreV1().Pods(podNamespace).Get(ctx, podName, metav1.GetOptions{})
-					if err != nil {
-						log.Fatalf("failed to get pod: %v", err)
-					}
-					pod.Labels["active"] = "true"
-					_, err = client.CoreV1().Pods(podNamespace).Update(ctx, pod, metav1.UpdateOptions{})
-					if err != nil {
-						log.Fatalf("failed to update pod: %v", err)
-					}
 					os.Setenv("LEADER", "true")
 				},
 				OnStoppedLeading: func() {
