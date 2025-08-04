@@ -1,0 +1,82 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: leader-election-example
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: leader-election-example
+  template:
+    metadata:
+      labels:
+        app: leader-election-example
+    spec:
+      serviceAccountName: leader-election-example
+      containers:
+      - name: leader-election-example
+        image: ghcr.io/apcichewicz/app:latest
+        ports:
+        - containerPort: 8080
+        env:
+        - name: HOSTNAME
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.name
+        - name: LEADER
+          value: "false"
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: 8080
+          initialDelaySeconds: 5
+          periodSeconds: 1
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: leader-election-example
+spec:
+  selector:
+    app: leader-election-example
+  ports:
+  - protocol: TCP
+    port: 8080
+    targetPort: 8080
+  type: ClusterIP
+
+--- 
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: leader-election-example
+  namespace: default
+
+---
+# This Role is used for leader election with the lease api objects
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: leader-election-example
+  namespace: default
+rules:
+- apiGroups: ["coordination.k8s.io"]
+  resources: ["leases"]
+  verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+- apiGroups: ["coordination.k8s.io"]
+  resources: ["leases/status"]
+  verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: leader-election-example
+  namespace: default
+subjects:
+- kind: ServiceAccount
+  name: leader-election-example
+  namespace: default
+roleRef:
+  kind: Role
+  name: leader-election-example
+
